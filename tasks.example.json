@@ -1,0 +1,13 @@
+[
+  {
+    "title": "Review Python dataclasses",
+    "description": "Practice constructors and validation",
+    "completed": false,
+    "id": "2db11bb2-5095-42c3-9f09-ddc0dd184041",
+    "created_at": "2026-12-17T12:00:00+00:00",
+    "difficulty": "medium",
+    "urgency": "medium",
+    "completion": 0,
+    "deadline": null
+  }
+]
