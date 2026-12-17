@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import tempfile
 from typing import Protocol
 
 from .models import Task, TaskManagerError, ValidationError
@@ -53,19 +54,27 @@ class TaskStorage:
         return tasks
 
     def save(self, tasks: list[Task]) -> None:
-        temporary = self.filepath.with_suffix(self.filepath.suffix + ".tmp")
+        temporary: Path | None = None
         try:
             self.filepath.parent.mkdir(parents=True, exist_ok=True)
-            temporary.write_text(
-                json.dumps([task.to_dict() for task in tasks], indent=2) + "\n",
+            with tempfile.NamedTemporaryFile(
+                mode="w",
                 encoding="utf-8",
-            )
+                dir=self.filepath.parent,
+                prefix=f".{self.filepath.name}.",
+                suffix=".tmp",
+                delete=False,
+            ) as file:
+                temporary = Path(file.name)
+                json.dump([task.to_dict() for task in tasks], file, indent=2)
+                file.write("\n")
             os.replace(temporary, self.filepath)
         except (OSError, TypeError, ValueError) as exc:
-            try:
-                temporary.unlink(missing_ok=True)
-            except OSError:
-                pass
+            if temporary is not None:
+                try:
+                    temporary.unlink(missing_ok=True)
+                except OSError:
+                    pass
             raise StorageError(f"Could not save {self.filepath}: {exc}") from exc
 
 

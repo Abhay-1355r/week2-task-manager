@@ -1,7 +1,10 @@
 import unittest
+import tempfile
+from pathlib import Path
 
 from taskapp.models import Task
 from taskapp.service import TaskNotFoundError, TaskService
+from taskapp.storage import TaskStorage
 
 
 class MemoryStorage:
@@ -58,6 +61,32 @@ class TaskServiceTests(unittest.TestCase):
             self.service.update_task(task.id, title=" ")
         self.assertEqual(self.storage.save_count, save_count)
         self.assertEqual(self.service.get_task(task.id).title, "Keep title")
+
+    def test_none_completed_value_does_not_reset_partial_progress(self):
+        task = self.service.add_task("Partial task")
+        self.service.update_task(task.id, completion=40)
+        save_count = self.storage.save_count
+        updated = self.service.update_task(task.id, completed=None)
+        self.assertEqual(updated.completion, 40)
+        self.assertFalse(updated.completed)
+        self.assertEqual(self.storage.save_count, save_count)
+
+    def test_two_services_keep_each_others_updates(self):
+        with tempfile.TemporaryDirectory() as folder:
+            storage = TaskStorage(Path(folder) / "tasks.json")
+            first_service = TaskService(storage)
+            second_service = TaskService(storage)
+            first_service.add_task("First")
+            second_service.add_task("Second")
+            saved = TaskStorage(storage.filepath).load()
+            self.assertEqual({task.title for task in saved}, {"First", "Second"})
+
+    def test_returned_task_is_a_detached_copy(self):
+        task = self.service.add_task("Protected task")
+        task.completed = True
+        stored = self.service.get_task(task.id)
+        self.assertFalse(stored.completed)
+        self.assertEqual(stored.completion, 0)
 
 
 if __name__ == "__main__":

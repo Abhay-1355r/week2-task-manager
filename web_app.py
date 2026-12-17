@@ -135,10 +135,7 @@ class TaskHandler(BaseHTTPRequestHandler):
                         raise ValidationError("Completion must be a whole number from 0 to 100.") from exc
                     service.update_task(task_id, completion=completion)
                 elif action == "toggle":
-                    current = next((task for task in service.list_tasks() if task.id == task_id), None)
-                    if current is None:
-                        raise TaskNotFoundError(f"Task #{task_id} was not found.")
-                    service.set_completed(task_id, not current.completed)
+                    service.toggle_completed(task_id)
                 else:
                     service.delete_task(task_id)
             else:

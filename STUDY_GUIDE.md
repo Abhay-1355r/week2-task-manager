@@ -67,6 +67,7 @@ Defines the storage boundary and the JSON implementation:
 - `TaskRepository` is a `Protocol` describing the operations the service needs: `load()` and `save()`.
 - `TaskStorage` reads and writes JSON files and turns malformed files into `StorageError` exceptions.
 - Saving uses a temporary file followed by `os.replace()`. This reduces the chance of leaving a half-written JSON file if the process stops during a save.
+- Each write uses a unique temporary filename so concurrent threads do not collide on one `.tmp` path.
 
 The service depends on the repository contract. `TaskStorage` is the current implementation of that contract.
 
@@ -79,6 +80,8 @@ service = TaskService(TaskStorage("tasks.json"))
 ```
 
 That wiring is dependency injection. The service is not responsible for deciding which file or database to use.
+
+The service reloads the latest saved task list before each write and guards the read-modify-save sequence with a shared `RLock`. This matters because the local website uses a threaded HTTP server: two requests can arrive close together. Public methods return copied Task objects so a caller changing a returned object cannot silently alter the service's in-memory state.
 
 ### `taskapp/cli.py`
 
@@ -100,7 +103,7 @@ Tests model validation, service behavior, and JSON persistence independently. Th
 
 ### Encapsulation
 
-The model keeps task data and construction-time validation together. The service keeps business operations together. This is useful organization, but it is not strict encapsulation: Task fields are public and can be assigned directly after construction. Direct assignment can bypass validation. Application code should change tasks through `TaskService.update_task()`, which builds a validated replacement.
+The model keeps task data and validation together. The service keeps business operations together. Task fields are public, so this is not strict encapsulation. The `completed` and `completion` fields synchronize when either is assigned, but other fields can still be changed directly without their construction-time validation. The service returns detached Task copies and writes validated replacements so interface code cannot accidentally mutate its saved state. Application code should change saved tasks through `TaskService`.
 
 ### Inheritance
 
@@ -232,7 +235,9 @@ For `n` tasks:
 | Update/complete/delete | O(n) find/copy | O(n) rewrite |
 | Load all tasks | O(n) | O(n) read and parse |
 
-This is suitable for a small learning project. It is not a multi-user database. Two app instances writing at the same time can overwrite one another. Atomic replace protects against some partial-file writes, but it does not provide transactions or cross-process locking. SQLite would be a better next step if concurrent access matters.
+This is suitable for a small learning project. `TaskService` uses a process-wide lock and reloads the latest file before each change, so request threads and multiple service objects in this process do not overwrite one another's updates. Each save also uses a unique temporary filename.
+
+The lock does not coordinate separate processes. If the CLI and multiple website servers write to the same JSON file simultaneously, a last-writer-wins update can still occur. For concurrent processes or multiple users, use a database and transaction/locking mechanisms.
 
 ## 10. How to run and study it
 

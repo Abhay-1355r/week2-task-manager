@@ -37,6 +37,13 @@ class TaskModelTests(unittest.TestCase):
         self.assertEqual(task.completion, 100)
         self.assertTrue(Task("Also done", completion=100).completed)
 
+    def test_mutating_status_keeps_completion_percentage_in_sync(self):
+        task = Task("Mutable task")
+        task.completed = True
+        self.assertEqual(task.completion, 100)
+        task.completion = 45
+        self.assertFalse(task.completed)
+
     def test_invalid_task_inputs_raise_validation_error(self):
         invalid_tasks = [
             {"title": "   "},

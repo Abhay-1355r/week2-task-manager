@@ -29,6 +29,23 @@ class Task:
     completion: int = 0
     deadline: str | None = None
 
+    def __setattr__(self, name: str, value) -> None:
+        """Keep the status flag and percentage aligned after initialization."""
+        initialized = getattr(self, "_initialized", False)
+        if initialized and name == "completed":
+            if not isinstance(value, bool):
+                raise ValidationError("Completed must be true or false.")
+            object.__setattr__(self, "completed", value)
+            object.__setattr__(self, "completion", 100 if value else 0)
+            return
+        if initialized and name == "completion":
+            if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 100:
+                raise ValidationError("Completion must be a whole number from 0 to 100.")
+            object.__setattr__(self, "completion", value)
+            object.__setattr__(self, "completed", value == 100)
+            return
+        object.__setattr__(self, name, value)
+
     def __post_init__(self) -> None:
         if not isinstance(self.title, str):
             raise ValidationError("Title must be text.")
@@ -89,6 +106,7 @@ class Task:
                 date.fromisoformat(self.deadline)
             except ValueError as exc:
                 raise ValidationError("Deadline must use YYYY-MM-DD format.") from exc
+        object.__setattr__(self, "_initialized", True)
 
     def to_dict(self) -> dict:
         """Return JSON-compatible field data."""
