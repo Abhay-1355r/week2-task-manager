@@ -52,3 +52,8 @@ tasks.json              persisted application data
 tests/                  service, model, and storage tests
 STUDY_GUIDE.md           detailed learning notes
 ```
+
+## License
+
+[MIT](LICENSE)
+
